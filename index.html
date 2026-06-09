@@ -158,31 +158,8 @@
         // Implemented the live Apps Script Web App URL
         const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzCaFSQTPLaoH4lJ0-o0WK39g2Bm-xAHA5Kyz8PEsIrGRuXDosMisGf31BqJaaFQDBUjQ/exec';
 
-        function syncToSheet(pim, door, linked, status, notes) {
+       function syncToSheet(pim, door, linked, status, notes) {
             if (!WEB_APP_URL || WEB_APP_URL === 'YOUR_GOOGLE_WEB_APP_URL_HERE') {
-                console.warn("Google Sheet sync bypassed: No Web App URL configured.");
-                return;
-            }
-
-            const payload = {
-                pim: pim,
-                door: door,
-                linked: linked,
-                status: status,
-                notes: notes
-            };
-
-            // Using no-cors mode allows the local file to successfully send the POST 
-            // request to Google without browser security blocking it.
-            fetch(WEB_APP_URL, {
-                method: 'POST',
-                mode: 'no-cors',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify(payload)
-            }).catch(error => console.error('Sync Error:', error));
-        }
 
         function extractRowDataAndSync(rowElement) {
             const pim = rowElement.querySelector('.col-pim').textContent;
