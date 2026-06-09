@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PIM & Door Linking Tracker</title>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            max-width: 900px;
+            margin: 2rem auto;
+            padding: 0 1rem;
+            color: #333;
+        }
+        h2 {
+            border-bottom: 2px solid #003366;
+            padding-bottom: 0.5rem;
+            color: #003366;
+        }
+        .setup-panel {
+            background: #f4f4f4;
+            padding: 1.5rem;
+            border-radius: 6px;
+            margin-bottom: 1.5rem;
+            border: 1px solid #ccc;
+        }
+        .form-row {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+        .form-group {
+            flex: 1;
+        }
+        label {
+            display: block;
+            font-weight: bold;
+            margin-bottom: 0.5rem;
+            font-size: 0.9rem;
+        }
+        input[type="number"], input[type="text"] {
+            width: 100%;
+            padding: 0.5rem;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        button {
+            background: #003366;
+            color: white;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: bold;
+        }
+        button:hover {
+            background: #002244;
+        }
+        .btn-secondary {
+            background: #6c757d;
+        }
+        .btn-secondary:hover {
+            background: #5a6268;
+        }
+        .actions-panel {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+        
+        /* Table / List Layout */
+        .tracker-header {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 0.75rem;
+            border-bottom: 2px solid #003366;
+            background: #e9ecef;
+            font-weight: bold;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+        }
+        .tracker-row {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 0.75rem;
+            border-bottom: 1px solid #eee;
+            background: #fff;
+        }
+        .tracker-row:nth-child(even) {
+            background: #fafafa;
+        }
+        .tracker-row:hover {
+            background: #f0f8ff;
+        }
+        
+        /* Column Widths */
+        .col-check { flex: 0 0 20px; }
+        .col-pim { flex: 0 0 80px; font-weight: bold; }
+        .col-door { flex: 0 0 100px; font-weight: bold; }
+        .col-status { flex: 0 0 120px; }
+        .col-notes { flex: 1; }
+        
+        .col-check input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+        }
+        .col-status select {
+            width: 100%;
+            padding: 0.4rem;
+            border-radius: 4px;
+            border: 1px solid #ccc;
+        }
+        .col-notes input {
+            width: 100%;
+            padding: 0.4rem;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+        .pass { background-color: #d4edda; }
+        .fail { background-color: #f8d7da; }
+    </style>
+</head>
+<body>
+
+    <h2>PIM / Door Linking Tracker</h2>
+
+    <div class="setup-panel">
+        <div class="form-row">
+            <div class="form-group">
+                <label for="pimStart">PIM Range Start (e.g., 32)</label>
+                <input type="number" id="pimStart" placeholder="32">
+            </div>
+            <div class="form-group">
+                <label for="pimEnd">PIM Range End (e.g., 35)</label>
+                <input type="number" id="pimEnd" placeholder="35">
+            </div>
+        </div>
+        <div class="form-group" style="margin-bottom: 1rem;">
+            <label for="doors">Door Numbers (Comma separated, e.g., 100, 101, 102, 103)</label>
+            <input type="text" id="doors" placeholder="100, 101, 102, 103">
+        </div>
+        <button onclick="generateTracker()">Generate List</button>
+    </div>
+
+    <div id="actionsPanel" class="actions-panel" style="display: none;">
+        <button onclick="checkAll()">Check All Linked</button>
+        <button class="btn-secondary" onclick="clearAll()">Clear All Forms</button>
+    </div>
+
+    <div id="trackerList"></div>
+
+    <script>
+        // Implemented the live Apps Script Web App URL
+        const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzCaFSQTPLaoH4lJ0-o0WK39g2Bm-xAHA5Kyz8PEsIrGRuXDosMisGf31BqJaaFQDBUjQ/exec';
+
+        function syncToSheet(pim, door, linked, status, notes) {
+            if (!WEB_APP_URL || WEB_APP_URL === 'YOUR_GOOGLE_WEB_APP_URL_HERE') {
+                console.warn("Google Sheet sync bypassed: No Web App URL configured.");
+                return;
+            }
+
+            const payload = {
+                pim: pim,
+                door: door,
+                linked: linked,
+                status: status,
+                notes: notes
+            };
+
+            // Using no-cors mode allows the local file to successfully send the POST 
+            // request to Google without browser security blocking it.
+            fetch(WEB_APP_URL, {
+                method: 'POST',
+                mode: 'no-cors',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(payload)
+            }).catch(error => console.error('Sync Error:', error));
+        }
+
+        function extractRowDataAndSync(rowElement) {
+            const pim = rowElement.querySelector('.col-pim').textContent;
+            const door = rowElement.querySelector('.col-door').textContent;
+            const linked = rowElement.querySelector('input[type="checkbox"]').checked;
+            const status = rowElement.querySelector('select').value;
+            const notes = rowElement.querySelector('.col-notes input').value;
+            
+            syncToSheet(pim, door, linked, status, notes);
+        }
+
+        function checkAll() {
+            const rows = document.querySelectorAll('.tracker-row');
+            rows.forEach(row => {
+                const checkbox = row.querySelector('input[type="checkbox"]');
+                if (!checkbox.checked) {
+                    checkbox.checked = true;
+                    extractRowDataAndSync(row);
+                }
+            });
+        }
+
+        function clearAll() {
+            if(!confirm("Are you sure you want to clear all checkboxes, statuses, and notes in this view?")) return;
+            
+            const rows = document.querySelectorAll('.tracker-row');
+            rows.forEach(row => {
+                row.querySelector('input[type="checkbox"]').checked = false;
+                row.querySelector('select').value = 'untested';
+                row.querySelector('.col-notes input').value = '';
+                row.classList.remove('pass', 'fail');
+                
+                extractRowDataAndSync(row);
+            });
+        }
+
+        function generateTracker() {
+            const pimStart = parseInt(document.getElementById('pimStart').value);
+            const pimEnd = parseInt(document.getElementById('pimEnd').value);
+            const doorsRaw = document.getElementById('doors').value;
+
+            if (isNaN(pimStart) || isNaN(pimEnd) || !doorsRaw) {
+                alert("Please ensure both the PIM range and Door numbers are filled out.");
+                return;
+            }
+
+            const doors = doorsRaw.split(',').map(d => d.trim()).filter(d => d !== "");
+            const pimCount = (pimEnd - pimStart) + 1;
+
+            const container = document.getElementById('trackerList');
+            document.getElementById('actionsPanel').style.display = 'flex';
+            
+            container.innerHTML = `
+                <div class="tracker-header">
+                    <div class="col-check"></div>
+                    <div class="col-pim">PIM #</div>
+                    <div class="col-door">Door #</div>
+                    <div class="col-status">Status</div>
+                    <div class="col-notes">Notes</div>
+                </div>
+            `;
+
+            const maxItems = Math.max(pimCount, doors.length);
+
+            for (let i = 0; i < maxItems; i++) {
+                const currentPim = (pimStart + i <= pimEnd) ? (pimStart + i) : 'N/A';
+                const currentDoor = doors[i] || 'N/A';
+
+                const row = document.createElement('div');
+                row.className = 'tracker-row';
+
+                const checkCol = document.createElement('div');
+                checkCol.className = 'col-check';
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkCol.appendChild(checkbox);
+
+                const pimCol = document.createElement('div');
+                pimCol.className = 'col-pim';
+                pimCol.textContent = currentPim;
+
+                const doorCol = document.createElement('div');
+                doorCol.className = 'col-door';
+                doorCol.textContent = currentDoor;
+
+                const statusCol = document.createElement('div');
+                statusCol.className = 'col-status';
+                const select = document.createElement('select');
+                select.innerHTML = `
+                    <option value="untested">Untested</option>
+                    <option value="pass">Pass</option>
+                    <option value="fail">Fail</option>
+                `;
+                statusCol.appendChild(select);
+
+                const notesCol = document.createElement('div');
+                notesCol.className = 'col-notes';
+                const notesInput = document.createElement('input');
+                notesInput.type = 'text';
+                notesInput.placeholder = 'Add notes here...';
+                notesCol.appendChild(notesInput);
+
+                // --- Sync Event Listeners ---
+                // Automatically sync to sheets when any input in this row changes
+                const syncTrigger = () => extractRowDataAndSync(row);
+                
+                checkbox.addEventListener('change', syncTrigger);
+                notesInput.addEventListener('blur', syncTrigger); // Syncs when you click away from the note
+                
+                select.addEventListener('change', function() {
+                    row.classList.remove('pass', 'fail');
+                    if (this.value === 'pass') row.classList.add('pass');
+                    if (this.value === 'fail') row.classList.add('fail');
+                    syncTrigger();
+                });
+
+                row.appendChild(checkCol);
+                row.appendChild(pimCol);
+                row.appendChild(doorCol);
+                row.appendChild(statusCol);
+                row.appendChild(notesCol);
+
+                container.appendChild(row);
+            }
+        }
+    </script>
+</body>
+</html>
